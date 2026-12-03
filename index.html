@@ -45,6 +45,15 @@ button.secondary{background:#e9eff7;color:#24476f}
 footer{color:var(--muted);font-size:11px;padding:10px 2px 30px}
 @media(max-width:900px){.summary{grid-template-columns:repeat(3,1fr)}.scoregrid{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:620px){.grid2,.grid3{grid-template-columns:1fr}.summary{grid-template-columns:repeat(2,1fr)}section{padding:16px}.scoregrid{grid-template-columns:1fr 1fr}}
+
+/* Pick the Market: compact robustness scenario tabs */
+.robustness-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:8px 0 12px}
+.robustness-tab{min-height:42px;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#f7f9fc;color:#24476f;font-size:12px;font-weight:750;line-height:1.2}
+.robustness-tab:hover{background:#eaf1ff;border-color:#9bb8df}
+.robustness-tab.active{background:#174ea6;color:#fff;border-color:#174ea6}
+.robustness-tab:focus-visible{outline:2px solid #174ea6;outline-offset:2px}
+@media(max-width:620px){.robustness-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 </style>
 <style id="prototype-2-additions">
 /* Additive Prototype 2.0 styles. Original styles and components are intentionally untouched. */
@@ -208,7 +217,14 @@ header{padding-top:22px;padding-bottom:22px}
 <div class="note warn">Interpretation: India is a growing exporter but still has RCA below one. ESI compares the countries’ overall export baskets—not bearing-by-bearing product equivalence. No world unit-value average is shown because the compiled world quantity data mix pieces and tonnes.</div></section>
 
 <section id="market"><span class="pill">STEP 3</span><h2>Market choice · change the weights</h2><p class="sub">Seven criteria use the scored evidence from the Market Selection Matrix. Import growth is ranked using the 2021–2025 five-year CAGR. Weights are automatically rescaled to 100%; scores are ordinal ratings from 1–5.</p>
-<div class="grid2"><div><h3>Weight controls</h3><div class="scoregrid" id="weights"></div><div class="flex" style="margin-top:10px"><small id="weightTotal">Weights total: 100%</small><button class="secondary" onclick="resetWeights()">Reset base weights</button></div></div>
+<div class="grid2"><div><h3>Weight controls</h3>
+<div class="robustness-tabs" role="group" aria-label="Robustness check weighting scenarios">
+<button type="button" class="robustness-tab active" data-profile="base" aria-pressed="true" onclick="applyWeightProfile('base')">Base case</button>
+<button type="button" class="robustness-tab" data-profile="growth" aria-pressed="false" onclick="applyWeightProfile('growth')">Growth-seeker</button>
+<button type="button" class="robustness-tab" data-profile="risk" aria-pressed="false" onclick="applyWeightProfile('risk')">Risk-averse</button>
+<button type="button" class="robustness-tab" data-profile="size" aria-pressed="false" onclick="applyWeightProfile('size')">Size-seeker</button>
+</div>
+<div class="scoregrid" id="weights"></div><div class="flex" style="margin-top:10px"><small id="weightTotal">Weights total: 100%</small><button class="secondary" onclick="resetWeights()">Reset base weights</button></div></div>
 <div><h3>Live market ranking</h3><table id="ranking"><thead><tr><th>Rank</th><th>Market</th><th>Score / 5</th><th>Decision</th></tr></thead><tbody></tbody></table><div class="note">Malaysia starts as the base recommendation. The selected market changes automatically when another market has the highest weighted score.</div></div></div>
 <h3>Underlying 2025 market evidence · import growth is 2021–2025 CAGR</h3><table><thead><tr><th>Market</th><th>Imports</th><th>India supplier share</th><th>Import growth (5Y CAGR, 2021–2025)</th><th>TCI</th><th>Tariff India</th><th>NTM count</th></tr></thead><tbody>
 <tr><td>Malaysia</td><td>$195.412m</td><td>3.62%</td><td>+4.59%</td><td>33.85</td><td>0% MFN</td><td>1 (2018)</td></tr>
@@ -453,8 +469,16 @@ let weights=[...base];
 const fmt=n=>'$'+Math.round(n).toLocaleString('en-US');
 const units=n=>Math.round(n).toLocaleString('en-US');
 function score(m){let vals=[m.size,m.growth,m.share,m.tci,m.toi,m.tariff,m.reg],sum=weights.reduce((a,b)=>a+b,0)||1;return vals.reduce((a,v,i)=>a+v*weights[i]/sum,0)}
-function renderWeights(){let el=document.getElementById('weights');el.innerHTML='';criteria.forEach((c,i)=>{let d=document.createElement('div');d.className='scoreitem';d.innerHTML=`<label>${c}</label><div class="flex"><input type="range" min="0" max="50" step="1" value="${weights[i]}" data-i="${i}"><b>${weights[i]}%</b></div>`;d.querySelector('input').addEventListener('input',e=>{weights[+e.target.dataset.i]=+e.target.value;renderWeights();update()});el.appendChild(d)});document.getElementById('weightTotal').textContent='Entered weights: '+weights.reduce((a,b)=>a+b,0)+'% · normalized automatically'}
-function resetWeights(){weights=[...base];renderWeights();update()}
+let activeWeightProfile='base';
+function markWeightProfile(){
+ document.querySelectorAll('.robustness-tab').forEach(btn=>{
+  const active=btn.dataset.profile===activeWeightProfile;
+  btn.classList.toggle('active',active);
+  btn.setAttribute('aria-pressed',active?'true':'false');
+ });
+}
+function renderWeights(){let el=document.getElementById('weights');el.innerHTML='';criteria.forEach((c,i)=>{let d=document.createElement('div');d.className='scoreitem';d.innerHTML=`<label>${c}</label><div class="flex"><input type="range" min="0" max="50" step="1" value="${weights[i]}" data-i="${i}"><b>${weights[i]}%</b></div>`;d.querySelector('input').addEventListener('input',e=>{weights[+e.target.dataset.i]=+e.target.value;activeWeightProfile='custom';markWeightProfile();renderWeights();update()});el.appendChild(d)});document.getElementById('weightTotal').textContent='Entered weights: '+weights.reduce((a,b)=>a+b,0)+'% · normalized automatically'}
+function resetWeights(){applyWeightProfile('base')}
 function chosen(){return [...markets].sort((a,b)=>score(b)-score(a))[0]}
 function update(){
  let m=chosen();let ranked=[...markets].sort((a,b)=>score(b)-score(a));
@@ -485,7 +509,7 @@ function update(){
 document.getElementById('accessMarket').addEventListener('change',e=>{let m=markets.find(x=>x.name===e.target.value);document.getElementById('tariffTitle').textContent=m.name+' · India origin';document.getElementById('tariffValue').textContent=m.tariffText;document.getElementById('ntmText').textContent=m.ntm;document.getElementById('remedyText').textContent=m.remedy});
 document.querySelectorAll('.ready').forEach(x=>x.addEventListener('change',()=>{let n=[...document.querySelectorAll('.ready')].filter(y=>y.checked).length;document.getElementById('readyCount').textContent=n+' / 7 ready';document.getElementById('readyBar').style.width=(n/7*100)+'%'}));
 document.querySelectorAll('.ready').forEach(el=>el.addEventListener('change',()=>{let n=[...document.querySelectorAll('.ready')].filter(x=>x.checked).length;document.getElementById('miniReady').textContent=Math.round(n/7*100)+'%'}));
-renderWeights();update();
+markWeightProfile();renderWeights();update();
 </script>
 <script id="prototype-2-additions-js">
 (function(){
@@ -630,6 +654,8 @@ renderWeights();update();
       size:[40,10,10,10,10,10,10]
     };
     weights=[...profiles[profile]];
+    activeWeightProfile=profile;
+    markWeightProfile();
     renderWeights();
     update();
     renderMarketSensitivity();
